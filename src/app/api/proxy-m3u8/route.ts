@@ -353,11 +353,25 @@ function filterAdsFromM3U8Default(type: string, m3u8Content: string): string {
   return filteredLines.join('\n');
 }
 
+// 这些 CDN 对机房 IP 常 403（tiktokcdn 尤甚），分片交给客户端直连；源站带 CORS *，
+// 播放列表仍走代理。否则 VPS 拉分片吃 403，播放器会反复重试/卡顿。
+const DIRECT_SEG_HOSTS = ['tiktokcdn.com'];
+
+function isDirectSegHost(u: string): boolean {
+  try {
+    const host = new URL(u).hostname.toLowerCase();
+    return DIRECT_SEG_HOSTS.some((d) => host === d || host.endsWith('.' + d));
+  } catch {
+    return false;
+  }
+}
+
 /**
  * 将 m3u8 中的相对链接转换为绝对链接，并将子 m3u8 链接转为代理链接。
  * 此函数仅在代理模式下由服务端调用。
  * - 子 m3u8 链接 → 指向 /api/proxy-m3u8（递归代理）
  * - ts 分片/密钥 → directplay 或 proxySegments 模式指向 /api/proxy/vod/segment
+ *   （tiktokcdn 分片例外，保持直连，见 DIRECT_SEG_HOSTS）
  */
 function resolveM3u8Links(
   m3u8Content: string,
@@ -407,7 +421,8 @@ function resolveM3u8Links(
         let keyUri = toAbs(uriMatch[1]);
 
         // 直链/全量代理模式：通过代理访问密钥，避免 CORS 问题
-        if (source === 'directplay' || proxySegments) {
+        // tiktokcdn 等对机房 IP 403 的域保持直连
+        if ((source === 'directplay' || proxySegments) && !isDirectSegHost(keyUri)) {
           keyUri = `${proxyOrigin}/api/proxy/vod/segment?url=${encodeURIComponent(keyUri)}&source=${encodeURIComponent(source)}`;
         }
 
@@ -463,8 +478,9 @@ function resolveM3u8Links(
       const adBlockParam = adBlockEnabled ? '' : '&adblock=false';
       const proxySegmentsParam = proxySegments ? '&proxySegments=true' : '';
       url = `${proxyOrigin}/api/proxy-m3u8?url=${encodeURIComponent(url)}${source ? `&source=${encodeURIComponent(source)}` : ''}${tokenParam}${adBlockParam}${proxySegmentsParam}`;
-    } else if (source === 'directplay' || proxySegments) {
+    } else if ((source === 'directplay' || proxySegments) && !isDirectSegHost(url)) {
       // 直链/全量代理模式：通过代理访问媒体分片（ts/jpeg/png 等）
+      // tiktokcdn 分片保持直连（VPS 出口常被 403，客户端住宅/移动 IP 反而能过）
       url = `${proxyOrigin}/api/proxy/vod/segment?url=${encodeURIComponent(url)}&source=${encodeURIComponent(source)}`;
     }
 
