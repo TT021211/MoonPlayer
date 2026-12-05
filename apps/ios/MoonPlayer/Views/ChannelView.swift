@@ -363,9 +363,14 @@ struct SourceSearchView: View {
     @State private var query = ""
     @State private var results: [SearchResult] = []
     @State private var isLoading = false
+    @State private var isLoadingMore = false
     @State private var didSearch = false
     @State private var errorMessage: String?
     @State private var task: Task<Void, Never>?
+    @State private var page = 1
+    @State private var pageCount = 1
+    @State private var hasMore = false
+    @State private var activeKeyword = ""
 
     private var columns: [GridItem] {
         if posterAspect > 1.1 {
@@ -395,25 +400,43 @@ struct SourceSearchView: View {
                         subtitle: didSearch ? "换个关键词试试" : "只在当前频道「\(source.name)」内搜索"
                     )
                 } else {
-                    LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
-                        ForEach(results) { item in
-                            NavigationLink {
-                                DetailView(
-                                    sourceKey: source.key,
-                                    videoID: item.id,
-                                    previewTitle: item.title,
-                                    previewPoster: item.poster
-                                )
-                            } label: {
-                                PosterCard(
-                                    title: item.title,
-                                    poster: item.poster,
-                                    badge: item.vod_remarks,
-                                    year: item.year,
-                                    aspect: posterAspect
-                                )
+                    VStack(spacing: 14) {
+                        LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
+                            ForEach(results) { item in
+                                NavigationLink {
+                                    DetailView(
+                                        sourceKey: source.key,
+                                        videoID: item.id,
+                                        previewTitle: item.title,
+                                        previewPoster: item.poster
+                                    )
+                                } label: {
+                                    PosterCard(
+                                        title: item.title,
+                                        poster: item.poster,
+                                        badge: item.vod_remarks,
+                                        year: item.year,
+                                        aspect: posterAspect
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                                .onAppear {
+                                    if item.id == results.last?.id {
+                                        loadMoreIfNeeded()
+                                    }
+                                }
                             }
-                            .buttonStyle(.plain)
+                        }
+
+                        if isLoadingMore {
+                            ProgressView()
+                                .tint(Theme.textSecondary)
+                                .padding(.vertical, 8)
+                        } else if !hasMore && !results.isEmpty {
+                            Text("没有更多了")
+                                .font(.system(size: 11.5))
+                                .foregroundColor(Theme.textTertiary)
+                                .padding(.vertical, 8)
                         }
                     }
                     .padding(14)
@@ -432,9 +455,15 @@ struct SourceSearchView: View {
             }
             .onChange(of: query) { value in
                 guard value.isEmpty else { return }
+                task?.cancel()
                 results = []
                 didSearch = false
                 errorMessage = nil
+                page = 1
+                pageCount = 1
+                hasMore = false
+                isLoadingMore = false
+                activeKeyword = ""
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -450,18 +479,54 @@ struct SourceSearchView: View {
         guard !keyword.isEmpty else { return }
         task?.cancel()
         isLoading = true
+        isLoadingMore = false
         errorMessage = nil
+        results = []
+        page = 1
+        pageCount = 1
+        hasMore = false
+        activeKeyword = keyword
         task = Task {
             do {
                 let response = try await app.search(sourceKey: source.key, keyword: keyword, page: 1)
                 guard !Task.isCancelled else { return }
-                results = response.results ?? []
+                let incoming = response.results ?? []
+                results = incoming
+                page = response.page ?? 1
+                pageCount = response.pageCount ?? page
+                hasMore = page < pageCount && !incoming.isEmpty
                 didSearch = true
             } catch {
                 guard !Task.isCancelled else { return }
                 errorMessage = error.localizedDescription
             }
             isLoading = false
+        }
+    }
+
+    @MainActor
+    private func loadMoreIfNeeded() {
+        guard hasMore, !isLoading, !isLoadingMore, !activeKeyword.isEmpty else { return }
+        isLoadingMore = true
+        let nextPage = page + 1
+        task = Task {
+            do {
+                let response = try await app.search(
+                    sourceKey: source.key,
+                    keyword: activeKeyword,
+                    page: nextPage
+                )
+                guard !Task.isCancelled else { return }
+                let incoming = response.results ?? []
+                let existing = Set(results.map { $0.id })
+                results.append(contentsOf: incoming.filter { !existing.contains($0.id) })
+                page = response.page ?? nextPage
+                pageCount = response.pageCount ?? page
+                hasMore = page < pageCount && !incoming.isEmpty
+            } catch {
+                // 追加失败保留已加载结果，不把整页打成错误
+            }
+            isLoadingMore = false
         }
     }
 }
