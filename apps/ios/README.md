@@ -9,9 +9,10 @@ MoonPlayer（MoonTV / MoonTVPlus 自建影库）的 iOS 原生客户端，SwiftU
   - 豆瓣热门轮播（`/api/tmdb/trending`）
   - 热门电影 / 热门剧集 / 热门综艺 / 即将上映横向片单
   - 点击豆瓣/TMDB 卡片 → 按标题全源找片 → 进入详情
-- 频道与网页端左侧栏一致（12 个入口，不再展示原始采集源列表）：
+- 频道与网页端左侧栏一致（13 个入口，不再展示原始采集源列表）：
   - 电影 / 剧集 / 动漫 / 综艺（豆瓣片单，支持分类筛选与无限滚动）
-  - 深夜剧场 / 心动剧场 / HoHo剧场 / KinoStream / BJ剧场 / 奈飞工厂 / Pornhub / xHamster
+  - 深夜剧场 / 心动剧场 / HoHo剧场 / KinoStream / BJ剧场 / MissAV / 奈飞工厂 / Pornhub / xHamster
+  - MissAV 的 `c.surrit.com` 必须带 `Referer: https://missav.ai/`，iOS 强制走服务端代理播放
 - 频道内搜索、全局聚合搜索（`/api/search`）
 - 详情页：海报、简介、选集、收藏；工具栏/选集头可直接「换源」，原地重载不退回列表
 - 播放页：底栏「换源」保留当前集数和进度；下一集播到 5 秒后自动预取播放列表+前 8 片

@@ -33,6 +33,7 @@ enum ChannelCatalog {
         ChannelDef(id: "hohoj", title: "HoHo剧场", subtitle: "自建频道 · 人物墙", kind: .source("hohoj")),
         ChannelDef(id: "kinostream", title: "KinoStream", subtitle: "自建频道", kind: .source("kinostream")),
         ChannelDef(id: "bjcam", title: "BJ剧场", subtitle: "自建频道", kind: .source("bjcam")),
+        ChannelDef(id: "missav", title: "MissAV", subtitle: "自建频道", kind: .source("missav")),
         ChannelDef(id: "netflixgc", title: "奈飞工厂", subtitle: "自建频道", kind: .source("netflixgc")),
         ChannelDef(id: "pornhub", title: "Pornhub", subtitle: "自建频道", kind: .source("pornhub")),
         ChannelDef(id: "xhamster", title: "xHamster", subtitle: "自建频道", kind: .source("xhamster")),
@@ -67,7 +68,7 @@ enum ChannelCatalog {
         switch channel.id {
         case "aqdlt", "bjcam", "pornhub", "xhamster":
             return 16.0 / 9.0
-        case "hohoj":
+        case "hohoj", "missav":
             return 3.0 / 2.0
         default:
             return 2.0 / 3.0
