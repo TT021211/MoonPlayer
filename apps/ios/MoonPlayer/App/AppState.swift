@@ -507,7 +507,10 @@ final class AppState: ObservableObject {
         // 既省掉服务端转封装，也避开 /api/proxy/vod/* 需要的登录态。
         // 直连失败时播放器会自动降级到免鉴权的 /api/proxy-m3u8。
         _ = proxyMode
-        if forceProxy {
+        // MissAV 的 c.surrit.com 必须带 Referer: https://missav.ai/，AVPlayer 直连拿不到；
+        // 强制走服务端代理（同时启用分片落盘缓存）。
+        let needsServerProxy = forceProxy || sourceKey.lowercased().contains("missav")
+        if needsServerProxy {
             // 服务端代理 + 分片落盘：proxySegments=true 会把 ts/密钥改写到
             // /api/proxy/vod/segment（边下边存），播放列表 1h、分片 72h。
             return proxyURL(
@@ -563,7 +566,7 @@ final class AppState: ObservableObject {
             || value.contains("pornhub") || value.contains("xhamster") {
             return 16.0 / 9.0
         }
-        if value.contains("hohoj") {
+        if value.contains("hohoj") || value.contains("missav") {
             return 3.0 / 2.0
         }
         return 2.0 / 3.0
@@ -575,6 +578,7 @@ final class AppState: ObservableObject {
         if k.contains("hohoj") { return "person.2.fill" }
         if k.contains("kinostream") { return "film.fill" }
         if k.contains("bjcam") { return "video.fill" }
+        if k.contains("missav") { return "sparkles" }
         if k.contains("netflix") { return "play.rectangle.fill" }
         if k.contains("pornhub") { return "flame.fill" }
         if k.contains("xhamster") { return "bolt.fill" }
@@ -588,6 +592,7 @@ final class AppState: ObservableObject {
         if k.contains("hohoj") { return Color(red: 0.25, green: 0.65, blue: 0.95) }
         if k.contains("kinostream") { return Color(red: 0.15, green: 0.75, blue: 0.65) }
         if k.contains("bjcam") { return Color(red: 0.95, green: 0.60, blue: 0.25) }
+        if k.contains("missav") { return Color(red: 0.95, green: 0.35, blue: 0.70) }
         if k.contains("netflix") { return Color(red: 0.90, green: 0.15, blue: 0.20) }
         if k.contains("pornhub") { return Color(red: 1.00, green: 0.45, blue: 0.10) }
         if k.contains("xhamster") { return Color(red: 0.60, green: 0.55, blue: 0.95) }
