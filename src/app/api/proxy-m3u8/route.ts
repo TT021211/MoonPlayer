@@ -437,6 +437,21 @@ function resolveM3u8Links(
       continue;
     }
 
+    // 处理 EXT-X-MAP 标签中的 URI（fMP4 初始化分片，Pornhub 等会写成相对地址；
+    // 不改写会被解析成 /api/init-xxx.mp4 404，播放器直接黑屏/报错）
+    if (line.startsWith('#EXT-X-MAP:')) {
+      const uriMatch = line.match(/URI="([^"]+)"/);
+      if (uriMatch && uriMatch[1]) {
+        let mapUri = toAbs(uriMatch[1]);
+        if ((source === 'directplay' || proxySegments) && !isDirectSegHost(mapUri)) {
+          mapUri = `${proxyOrigin}/api/proxy/vod/segment?url=${encodeURIComponent(mapUri)}&source=${encodeURIComponent(source)}`;
+        }
+        line = line.replace(/URI="[^"]+"/, `URI="${mapUri}"`);
+      }
+      resolvedLines.push(line);
+      continue;
+    }
+
     // 处理 EXT-X-MEDIA 标签中的 URI（多音轨/字幕轨：多为相对地址的 m3u8，
     // 不改写的话播放器会相对代理地址拼接成 /api/xxx.m3u8 导致 404）
     if (line.startsWith('#EXT-X-MEDIA:')) {

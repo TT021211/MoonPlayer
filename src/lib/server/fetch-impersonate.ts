@@ -7,7 +7,7 @@ import { fetchUpstreamRetry } from './fetch-retry';
  * Node fetch 即使带 Referer 也会被 Cloudflare 403；这里对指定 host 改用
  * wreq-js（Chrome TLS/JA4 + HTTP2），其余源仍走原来的 fetchUpstreamRetry。
  */
-const IMPERSONATE_HOSTS = ['surrit.com'];
+const IMPERSONATE_HOSTS = ['surrit.com', 'phncdn.com'];
 
 export function needsTlsImpersonation(url: string): boolean {
   try {

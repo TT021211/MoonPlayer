@@ -38,6 +38,9 @@ const UPSTREAM_REFERER_OVERRIDE: Record<string, string> = {
 // 但 surrit 的 CDN 只认 missav 站 Referer（无 Referer 会被 CF 403）。
 const UPSTREAM_REFERER_HOST_OVERRIDE: Array<[string, string]> = [
   ['surrit.com', 'https://missav.ai/'],
+  // phncdn 的 HLS 对 Referer 校验严格：缺省 origin 或空 Referer 都 412，
+  // 必须带 Pornhub 站内页（cn/www 均可）；源 key 在播放时通常是 directplay，只能按 host 覆盖。
+  ['phncdn.com', 'https://cn.pornhub.com/'],
 ];
 
 export function getUpstreamRefererOverride(

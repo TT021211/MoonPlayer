@@ -507,9 +507,11 @@ final class AppState: ObservableObject {
         // 既省掉服务端转封装，也避开 /api/proxy/vod/* 需要的登录态。
         // 直连失败时播放器会自动降级到免鉴权的 /api/proxy-m3u8。
         _ = proxyMode
-        // MissAV 的 c.surrit.com 必须带 Referer: https://missav.ai/，AVPlayer 直连拿不到；
-        // 强制走服务端代理（同时启用分片落盘缓存）。
-        let needsServerProxy = forceProxy || sourceKey.lowercased().contains("missav")
+        // MissAV 的 c.surrit.com 必须带 Referer: https://missav.ai/，Pornhub 的
+        // phncdn.com 必须带 Referer: https://cn.pornhub.com/；AVPlayer 直连拿不到，
+        // 两个源都强制走服务端代理（同时启用分片落盘缓存）。
+        let key = sourceKey.lowercased()
+        let needsServerProxy = forceProxy || key.contains("missav") || key.contains("pornhub")
         if needsServerProxy {
             // 服务端代理 + 分片落盘：proxySegments=true 会把 ts/密钥改写到
             // /api/proxy/vod/segment（边下边存），播放列表 1h、分片 72h。
