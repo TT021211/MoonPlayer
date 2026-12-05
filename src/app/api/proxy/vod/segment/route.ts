@@ -9,7 +9,7 @@ import {
   sweepProxyCacheMaybe,
   writeCachedSeg,
 } from '@/lib/server/proxy-cache';
-import { fetchUpstreamRetry } from '@/lib/server/fetch-retry';
+import { fetchUpstreamSmart } from '@/lib/server/fetch-impersonate';
 import { validateProxyUrlServerSide } from '@/lib/server/ssrf';
 import { withUpstreamCookies } from '@/lib/server/upstream-cookies';
 import { buildProxyStreamHeaders, buildUpstreamReferer } from '@/lib/server/proxy-headers';
@@ -135,7 +135,7 @@ export async function GET(request: Request) {
     });
     // Range 透传上游（BYTERANGE 分片必需）；上游回的分片不缓存，防半包污染
     if (clientRange) upHeaders['Range'] = clientRange;
-    response = await fetchUpstreamRetry(decodedUrl, upHeaders);
+    response = await fetchUpstreamSmart(decodedUrl, upHeaders);
     if (!response.ok) {
       // 记上游 host＋路径（不记 token 查询串），方便定位是墙/拒连还是地址过期
       try {
@@ -145,6 +145,36 @@ export async function GET(request: Request) {
         /* ignore */
       }
       return NextResponse.json({ error: 'Failed to fetch segment' }, { status: 500 });
+    }
+
+    // TLS 伪装响应已在 fetchUpstreamSmart 里整包缓冲；直接切片/落盘，
+    // 避免再走流式路径时首个请求可能半包（HLS.js 会重试，但会卡一下）。
+    if (response.headers.get('x-tls-impersonated') === '1' && response.status !== 206) {
+      const buf = Buffer.from(await response.arrayBuffer());
+      const contentType = response.headers.get('content-type') || 'video/mp2t';
+      const h = buildProxyStreamHeaders(contentType, String(buf.length));
+      h.set('X-Proxy-Cache', 'MISS');
+      if (buf.length > 0 && buf.length <= SEG_CACHE_MAX_BYTES) {
+        try {
+          writeCachedSeg(decodedUrl, buf, contentType);
+        } catch {
+          /* ignore */
+        }
+      }
+      if (clientRange) {
+        const rr = parseRangeHeader(clientRange, buf.length);
+        if (!rr) {
+          h.set('Content-Range', `bytes */${buf.length}`);
+          return new Response('Range Not Satisfiable', { status: 416, headers: h });
+        }
+        h.set('Content-Range', `bytes ${rr.start}-${rr.end}/${buf.length}`);
+        h.set('Content-Length', String(rr.end - rr.start + 1));
+        return new Response(buf.subarray(rr.start, rr.end + 1) as unknown as BodyInit, {
+          status: 206,
+          headers: h,
+        });
+      }
+      return new Response(buf as unknown as BodyInit, { status: 200, headers: h });
     }
 
     const headers = buildProxyStreamHeaders(

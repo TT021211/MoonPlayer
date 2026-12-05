@@ -8,7 +8,8 @@ import {
   writeCachedIdx,
   writeCachedList,
 } from '@/lib/server/proxy-cache';
-import { fetchUpstreamRetry } from '@/lib/server/fetch-retry';
+import { fetchUpstreamSmart } from '@/lib/server/fetch-impersonate';
+import { buildProxyM3u8Referer } from '@/lib/server/proxy-headers';
 import { validateProxyUrlServerSide } from '@/lib/server/ssrf';
 import { withUpstreamCookies } from '@/lib/server/upstream-cookies';
 
@@ -147,14 +148,14 @@ export async function GET(request: NextRequest) {
         },
       });
     }
-    const response = await fetchUpstreamRetry(
+    const response = await fetchUpstreamSmart(
       m3u8Url,
       await withUpstreamCookies(source, m3u8Url, {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
         'Accept': '*/*',
         'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
         'Accept-Encoding': 'gzip, deflate, br',
-        'Referer': `${m3u8UrlObj.protocol}//${m3u8UrlObj.host}/`,
+        'Referer': buildProxyM3u8Referer(source, m3u8Url),
       })
     );
 
@@ -173,13 +174,15 @@ export async function GET(request: NextRequest) {
     // 后端 MIME Sniffing: 防御伪装成 m3u8 的大文件二进制流
     // 使用白名单策略：只有明确属于文本/m3u8 类型的才放行解析
     const contentType = (response.headers.get('content-type') || '').toLowerCase();
+    const looksLikeM3u8Url = /\.m3u8(?:$|[?#])/i.test(m3u8Url) || /\/m3u8\//i.test(m3u8Url);
     const isTextType = (
       contentType === '' ||                                        // 无 Content-Type 时保守放行（后续有内容校验兜底）
       contentType.includes('application/vnd.apple.mpegurl') ||     // 标准 m3u8
       contentType.includes('application/x-mpegurl') ||             // 兼容 m3u8
       contentType.includes('audio/mpegurl') ||                     // 兼容 m3u8
       contentType.includes('text/') ||                             // text/plain 等
-      contentType.includes('application/json')                     // 部分 API 返回 JSON 格式的错误
+      contentType.includes('application/json') ||                  // 部分 API 返回 JSON 格式的错误
+      (looksLikeM3u8Url && contentType.includes('application/octet-stream')) // surrit 等 CDN 用 octet-stream 发 m3u8
     );
 
     if (!isTextType) {

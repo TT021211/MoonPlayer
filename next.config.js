@@ -46,6 +46,7 @@ const createNextConfig = (phase) => {
     '@libsql/isomorphic-ws',
     '@libsql/isomorphic-fetch',
     'libsql',
+    'wreq-js',
   ],
 
   experimental: {
@@ -59,6 +60,7 @@ const createNextConfig = (phase) => {
       '@libsql/isomorphic-ws',
       '@libsql/isomorphic-fetch',
       'libsql',
+      'wreq-js',
     ],
   },
 
@@ -172,6 +174,7 @@ const createNextConfig = (phase) => {
             'libsql',
             '@libsql/isomorphic-fetch',
             '@libsql/isomorphic-ws',
+            'wreq-js',
           ].map((pkg) => [
             pkg,
             path.resolve(

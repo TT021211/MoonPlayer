@@ -29,16 +29,55 @@ export function buildProxyStreamHeaders(
  * 按源 key 覆盖。不确定的新源先用 curl 测三组
  * （自身/空/上游站）再决定加不加。
  */
-const UPSTREAM_REFERER_OVERRIDE: Record<string, string> = {};
+const UPSTREAM_REFERER_OVERRIDE: Record<string, string> = {
+  // missav 的播放列表/分片只认站内 Referer；页面本身另有 CF
+  missav: 'https://missav.ai/',
+};
+
+// host 级覆盖：播放器自建源统一用 source=directplay，拿不到原始 source key，
+// 但 surrit 的 CDN 只认 missav 站 Referer（无 Referer 会被 CF 403）。
+const UPSTREAM_REFERER_HOST_OVERRIDE: Array<[string, string]> = [
+  ['surrit.com', 'https://missav.ai/'],
+];
+
+export function getUpstreamRefererOverride(
+  source: string | null,
+  url: string
+): string | null {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    for (const [suffix, referer] of UPSTREAM_REFERER_HOST_OVERRIDE) {
+      if (host === suffix || host.endsWith('.' + suffix)) return referer;
+    }
+  } catch {
+    /* ignore */
+  }
+  if (source && UPSTREAM_REFERER_OVERRIDE[source]) {
+    return UPSTREAM_REFERER_OVERRIDE[source];
+  }
+  return null;
+}
 
 export function buildUpstreamReferer(
   source: string | null,
   decodedUrl: string
 ): string {
-  if (source && UPSTREAM_REFERER_OVERRIDE[source]) {
-    return UPSTREAM_REFERER_OVERRIDE[source];
+  return getUpstreamRefererOverride(source, decodedUrl) || decodedUrl;
+}
+
+/** /api/proxy-m3u8 的 Referer：默认用被代理 URL 的 origin，源/host 覆盖优先 */
+export function buildProxyM3u8Referer(
+  source: string | null,
+  url: string
+): string {
+  const override = getUpstreamRefererOverride(source, url);
+  if (override) return override;
+  try {
+    const u = new URL(url);
+    return `${u.protocol}//${u.host}/`;
+  } catch {
+    return url;
   }
-  return decodedUrl;
 }
 
 /**

@@ -77,6 +77,9 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 # 从构建器中复制生产依赖（包含 Socket.IO / better-sqlite3）
 COPY --from=builder --chown=nextjs:nodejs /tmp/prod-deps/node_modules ./node_modules
 
+# 构建期验证 wreq-js 的 Alpine/musl 原生绑定能加载（surrit 流代理用）
+RUN node -e "const { fetch } = require('wreq-js'); if (typeof fetch !== 'function') process.exit(1)"
+
 # 准备 SQLite 数据目录和默认离线下载目录
 RUN mkdir -p /app/.data "$OFFLINE_DOWNLOAD_DIR" \
   && chown -R nextjs:nodejs /app/.data "$OFFLINE_DOWNLOAD_DIR"

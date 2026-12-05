@@ -52,7 +52,8 @@ export async function GET(request: NextRequest) {
     console.log('CMS 代理请求:', targetUrl.toString());
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 15000); // 15秒超时
+    // missav 走 curl-fetch/FlareSolverr 首解 CF 可能 10-30s，给足 45s
+    const timeoutId = setTimeout(() => controller.abort(), 45000);
 
     try {
       const response = await fetch(targetUrl.toString(), {
