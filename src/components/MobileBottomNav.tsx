@@ -2,7 +2,7 @@
 
 'use client';
 
-import { Blend, Cat, Clapperboard, Clover, Film, Flame, Globe, Heart, Home, MonitorPlay, Popcorn, SquarePlay, Star, Tv, Users } from 'lucide-react';
+import { Blend, Cat, Clapperboard, Clover, Film, Flame, Globe, Heart, Home, MonitorPlay, Popcorn, Sparkles, SquarePlay, Star, Tv, Users } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -74,6 +74,12 @@ const MobileBottomNav = ({ activePath }: MobileBottomNavProps) => {
       label: 'BJ剧场',
       key: 'bjcam',
       href: '/bjcam',
+    },
+    {
+      icon: Sparkles,
+      label: 'MissAV',
+      key: 'missav',
+      href: '/missav',
     },
     {
       icon: Popcorn,
@@ -154,6 +160,12 @@ const MobileBottomNav = ({ activePath }: MobileBottomNavProps) => {
         label: 'BJ剧场',
         key: 'bjcam',
         href: '/bjcam',
+      },
+      {
+        icon: Sparkles,
+        label: 'MissAV',
+        key: 'missav',
+        href: '/missav',
       },
       {
         icon: Popcorn,

@@ -15,6 +15,7 @@ export const NAV_CHANNELS: ChannelDef[] = [
   { key: 'show', label: '综艺' },
   { key: 'kinostream', label: 'KinoStream' },
   { key: 'bjcam', label: 'BJ剧场' },
+  { key: 'missav', label: 'MissAV' },
   { key: 'netflixgc', label: '奈飞工厂' },
   { key: 'pornhub', label: 'Pornhub' },
   { key: 'xhamster', label: 'xHamster' },
