@@ -246,6 +246,48 @@ const VIDEO_LOAD_STEPS: LoadingStep[] = [
   { label: '播放', icon: <Play /> },
 ];
 
+// 自建源封面走 VPS 图片代理：墙区直连 phncdn/surrit 等图床会挂起或 403。
+// douban/tmdb 保持原逻辑；已代理地址不重复包。
+const PLAY_SELF_BUILT_SOURCES = [
+  'hanime1',
+  'aqdlt',
+  'hohoj',
+  'kinostream',
+  'bjcam',
+  'missav',
+  'netflixgc',
+  'pornhub',
+  'xhamster',
+];
+
+// 这些源基本搜不到 TMDB，播放页别再发 /api/tmdb-details 白挨 404。
+const PLAY_NO_TMDB_SOURCES = PLAY_SELF_BUILT_SOURCES.filter(
+  (key) => key !== 'netflixgc'
+);
+
+function isPlaySelfBuiltSource(source?: string): boolean {
+  const key = (source || '').toLowerCase();
+  return PLAY_SELF_BUILT_SOURCES.some((name) => key.includes(name));
+}
+
+function isPlayNoTmdbSource(source?: string): boolean {
+  const key = (source || '').toLowerCase();
+  return PLAY_NO_TMDB_SOURCES.some((name) => key.includes(name));
+}
+
+function proxyPlayPoster(url: string, source?: string): string {
+  if (!url) return url;
+  const processed = processImageUrl(url);
+  if (
+    isPlaySelfBuiltSource(source) &&
+    /^https?:\/\//i.test(processed) &&
+    !processed.startsWith('/api/')
+  ) {
+    return `/api/image-proxy?url=${encodeURIComponent(processed)}`;
+  }
+  return processed;
+}
+
 function PlayPageClient() {
   const LOCAL_TRANSCODER_BASE_URL = 'http://localhost:19080';
   const router = useRouter();
@@ -964,6 +1006,15 @@ function PlayPageClient() {
         return;
       }
 
+      // 自建/成人源（pornhub、missav 等）基本搜不到 TMDB：
+      // 不再发 /api/tmdb-details 白挨 404，背景直接用源封面。
+      if (isPlayNoTmdbSource(currentSource)) {
+        setTmdbBackdrop(null);
+        setTmdbEpisodeNames([]);
+        setResolvedTmdbIdStr(null);
+        return;
+      }
+
       // 检查是否禁用背景图
       if (typeof window !== 'undefined') {
         const disabled = localStorage.getItem('tmdb_backdrop_disabled');
@@ -1134,7 +1185,13 @@ function PlayPageClient() {
     };
 
     fetchTMDBBackdrop();
-  }, [videoTitle, videoDoubanId, isDirectPlay]);
+  }, [videoTitle, videoDoubanId, isDirectPlay, currentSource]);
+
+  // 自建/成人源没有 TMDB 背景：用源封面做模糊背景，避免详情区一片空。
+  useEffect(() => {
+    if (!isPlayNoTmdbSource(currentSource) || !detail?.poster) return;
+    setTmdbBackdrop(proxyPlayPoster(detail.poster, detail.source));
+  }, [currentSource, detail?.poster, detail?.source]);
 
   // 复用背景请求解析出的 tmdbId，拉取该剧集当前季的分集名称（懒加载，按需触发）
   const loadTmdbEpisodeNames = useCallback(
@@ -5116,7 +5173,7 @@ function PlayPageClient() {
       // 更新所有相关状态（在应用纠错信息之后）
       setVideoYear(detailData.year);
       setVideoTitle(detailData.title || videoTitleRef.current);
-      setVideoCover(detailData.poster);
+      setVideoCover(proxyPlayPoster(detailData.poster, detailData.source));
       setVideoDoubanId(detailData.douban_id || 0);
 
       setDetail(detailData);
@@ -5276,7 +5333,7 @@ function PlayPageClient() {
         setCurrentId(urlId);
         setVideoTitle(targetSource.title);
         setVideoYear(targetSource.year);
-        setVideoCover(targetSource.poster);
+        setVideoCover(proxyPlayPoster(targetSource.poster, targetSource.source));
         setVideoDoubanId(targetSource.douban_id || 0);
         setDetail(targetSource);
         setSourceProxyMode(targetSource.proxyMode || false); // 从 detail 数据中读取代理模式
@@ -9303,7 +9360,10 @@ function PlayPageClient() {
                     {videoCover ? (
                       <>
                         <ProxyImage
-                          originalSrc={videoCover}
+                          originalSrc={proxyPlayPoster(
+                            videoCover,
+                            detail?.source || currentSource
+                          )}
                           alt={videoTitle}
                           className='w-full h-full object-cover'
                         />
@@ -9415,7 +9475,7 @@ function PlayPageClient() {
           isOpen={showDetailPanel}
           onClose={() => setShowDetailPanel(false)}
           title={detail.title}
-          poster={detail.poster}
+          poster={proxyPlayPoster(detail.poster, detail.source)}
           doubanId={
             // 特殊源使用 tmdb，其他使用 cms（通过 doubanId）
             // 如果有豆瓣ID且不为0，传入doubanId
