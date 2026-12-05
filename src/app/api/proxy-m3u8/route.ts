@@ -179,6 +179,7 @@ export async function GET(request: NextRequest) {
       contentType === '' ||                                        // 无 Content-Type 时保守放行（后续有内容校验兜底）
       contentType.includes('application/vnd.apple.mpegurl') ||     // 标准 m3u8
       contentType.includes('application/x-mpegurl') ||             // 兼容 m3u8
+      contentType.includes('audio/x-mpegurl') ||                   // surrit 现在返回 audio/x-mpegurl
       contentType.includes('audio/mpegurl') ||                     // 兼容 m3u8
       contentType.includes('text/') ||                             // text/plain 等
       contentType.includes('application/json') ||                  // 部分 API 返回 JSON 格式的错误
