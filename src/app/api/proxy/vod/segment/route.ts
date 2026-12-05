@@ -45,7 +45,8 @@ export async function DELETE(request: Request) {
     if (!url) {
       return NextResponse.json({ error: 'Missing url' }, { status: 400 });
     }
-    deleteCachedSeg(decodeURIComponent(url));
+    // searchParams 已经解码过一次，不能再 decodeURIComponent（会把签名里的 %2F/%2B 解坏）
+    deleteCachedSeg(url);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return NextResponse.json(
@@ -90,7 +91,8 @@ export async function GET(request: Request) {
   let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
 
   try {
-    const decodedUrl = decodeURIComponent(url);
+    // URLSearchParams.get() 已解码一次；再 decode 会把 phncdn hash 里的 %2F/%2B 解坏（471）
+    const decodedUrl = url;
 
     // 安全校验：防 SSRF 拦截请求内网或非法 URL (强制检查所有代理请求)
     const isSafeUrl = await validateProxyUrlServerSide(decodedUrl);

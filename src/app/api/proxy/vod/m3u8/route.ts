@@ -38,7 +38,8 @@ export async function GET(request: Request) {
   let responseUsed = false;
 
   try {
-    const decodedUrl = decodeURIComponent(url);
+    // URLSearchParams.get() 已解码一次，不能再 decode
+    const decodedUrl = url;
 
     // 安全校验：防 SSRF 拦截请求内网或非法 URL
     const isSafeUrl = await validateProxyUrlServerSide(decodedUrl);
